@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../database/db_helper.dart';
 import '../models/multiplayer_models.dart';
@@ -15,7 +15,8 @@ class MatchClient extends ChangeNotifier {
   final String matchId;
   final bool isHost;
 
-  WebSocket? _socket;
+  WebSocketChannel? _channel;
+  StreamSubscription<dynamic>? _subscription;
   Timer? _reconnectTimer;
   bool _disposed = false;
   bool isConnected = false;
@@ -37,21 +38,23 @@ class MatchClient extends ChangeNotifier {
   Future<void> connect() async {
     if (_disposed) return;
     _reconnectTimer?.cancel();
+    await _subscription?.cancel();
+    await _channel?.sink.close();
 
     try {
-      final ws = await WebSocket.connect('ws://$hostIp:$port')
-          .timeout(const Duration(seconds: 4));
+      final channel = WebSocketChannel.connect(Uri.parse('ws://$hostIp:$port'));
+      await channel.ready.timeout(const Duration(seconds: 4));
+
       if (_disposed) {
-        await ws.close();
+        await channel.sink.close();
         return;
       }
 
-      _socket = ws;
+      _channel = channel;
       isConnected = true;
       errorMessage = null;
       notifyListeners();
 
-      // Send join/rejoin immediately
       _send({
         'type': 'rejoin',
         'matchId': matchId,
@@ -59,13 +62,14 @@ class MatchClient extends ChangeNotifier {
         'playerName': localPlayer.name,
       });
 
-      ws.listen(
+      _subscription = channel.stream.listen(
         _onMessage,
         onDone: _scheduleReconnect,
         onError: (_) => _scheduleReconnect(),
       );
     } catch (_) {
       isConnected = false;
+      _channel = null;
       notifyListeners();
       _scheduleReconnect();
     }
@@ -74,7 +78,7 @@ class MatchClient extends ChangeNotifier {
   void _scheduleReconnect() {
     if (_disposed) return;
     isConnected = false;
-    _socket = null;
+    _channel = null;
     notifyListeners();
 
     if (snapshot?.status == MatchStatus.finished) return;
@@ -92,7 +96,6 @@ class MatchClient extends ChangeNotifier {
 
     switch (msg['type']) {
       case 'ping':
-        // Echo immediately so server measures true RTT
         _send({'type': 'pong', 'seq': msg['seq']});
         break;
 
@@ -149,7 +152,6 @@ class MatchClient extends ChangeNotifier {
         snapshot = updated;
         await DatabaseHelper.instance.upsertMatchSnapshot(updated);
 
-        // Record local player's final score into solo/overall SQLite progress once
         if (updated.status == MatchStatus.finished &&
             !updated.recordedInHistory &&
             localPlayer.id != null) {
@@ -195,8 +197,8 @@ class MatchClient extends ChangeNotifier {
   }
 
   void _send(Map<String, dynamic> data) {
-    if (_socket?.readyState == WebSocket.open) {
-      _socket!.add(jsonEncode(data));
+    if (isConnected && _channel != null) {
+      _channel!.sink.add(jsonEncode(data));
     }
   }
 
@@ -204,7 +206,8 @@ class MatchClient extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _reconnectTimer?.cancel();
-    _socket?.close();
+    _subscription?.cancel();
+    _channel?.sink.close();
     super.dispose();
   }
 }

@@ -182,55 +182,67 @@ class _MultiplayerLobbyScreenState extends State<MultiplayerLobbyScreen> {
           const SizedBox(height: 16),
         ],
 
-        // HOST CARD
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'Host a WiFi Match',
-                  style: Theme.of(context).textTheme.titleLarge
-                      ?.copyWith(fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Your phone acts as the authoritative server over local WiFi.',
-                ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<VedicItem>(
-                  initialValue: _selectedItem,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Select Sutra / Sub-Sutra',
-                    border: OutlineInputBorder(),
+        // HOST CARD (Only available on Android/Native where MatchServer.isSupported is true)
+        if (MatchServer.isSupported)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Host a WiFi Match',
+                    style: Theme.of(context).textTheme.titleLarge
+                        ?.copyWith(fontWeight: FontWeight.bold),
                   ),
-                  items: vedicCatalog
-                      .map(
-                        (item) => DropdownMenuItem(
-                          value: item,
-                          child: Text(
-                            '${item.category == VedicCategory.sutra ? "S" : "SS"}${item.number}: ${item.sanskritName}',
-                            overflow: TextOverflow.ellipsis,
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Your phone acts as the authoritative server over local WiFi.',
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<VedicItem>(
+                    initialValue: _selectedItem,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Select Sutra / Sub-Sutra',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: vedicCatalog
+                        .map(
+                          (item) => DropdownMenuItem(
+                            value: item,
+                            child: Text(
+                              '${item.category == VedicCategory.sutra ? "S" : "SS"}${item.number}: ${item.sanskritName}',
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (val) {
-                    if (val != null) setState(() => _selectedItem = val);
-                  },
-                ),
-                const SizedBox(height: 16),
-                FilledButton.icon(
-                  onPressed: _busy ? null : _hostMatch,
-                  icon: const Icon(Icons.wifi_tethering_rounded),
-                  label: const Text('Create Match Lobby'),
-                ),
-              ],
+                        )
+                        .toList(),
+                    onChanged: (val) {
+                      if (val != null) setState(() => _selectedItem = val);
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton.icon(
+                    onPressed: _busy ? null : _hostMatch,
+                    icon: const Icon(Icons.wifi_tethering_rounded),
+                    label: const Text('Create Match Lobby'),
+                  ),
+                ],
+              ),
+            ),
+          )
+        else
+          Card(
+            color: colors.surfaceContainerHighest,
+            child: const ListTile(
+              leading: Icon(Icons.info_outline),
+              title: Text('Hosting unavailable in Web browsers'),
+              subtitle: Text(
+                'Web browsers cannot host a local WiFi server. Start a match on an Android phone and join it below using its IP and Match ID.',
+              ),
             ),
           ),
-        ),
         const SizedBox(height: 16),
 
         // JOIN / REJOIN CARD
