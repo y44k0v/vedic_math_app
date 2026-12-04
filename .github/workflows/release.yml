@@ -1,22 +1,28 @@
-name: Build & Publish Android Release
+name: Build & Publish Android + Web Releases
 
 on:
   push:
     tags:
-      - 'v*.*.*' # Triggers automatically when you push tags like v1.0.0
+      - 'v*.*.*'
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version tag name (e.g., v1.0.0)'
+        description: 'Version tag name (e.g., v1.2.1)'
         required: true
-        default: 'v1.0.0'
+        default: 'v1.2.1'
 
 permissions:
-  contents: write # Required for creating GitHub Releases and uploading APKs
+  contents: write   # Create GitHub Releases and upload APK + Web ZIP
+  pages: write      # Deploy to GitHub Pages
+  id-token: write   # Required OIDC token for actions/deploy-pages
+
+concurrency:
+  group: 'pages'
+  cancel-in-progress: false
 
 jobs:
   build-and-release:
-    name: Test, Build APK & Publish
+    name: Test, Build APK & Web, Publish Release
     runs-on: ubuntu-latest
 
     steps:
@@ -35,14 +41,16 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Install dependencies
-        run: flutter pub get
+      - name: Install dependencies & setup Web SQLite
+        run: |
+          flutter pub get
+          dart run sqflite_common_ffi_web:setup
 
       - name: Analyze & Run Tests
         run: |
           flutter analyze
           flutter test
-      
+
       - name: Decode Android Keystore & Create key.properties
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -50,23 +58,23 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
-              python3 - << 'PYEOF'
-              import base64, os
+          python3 - << 'PYEOF'
+          import base64, os
 
-              b64 = "".join(os.environ["KEYSTORE_BASE64"].split())
-              with open("android/upload-keystore.jks", "wb") as f:
-                  f.write(base64.b64decode(b64))
+          b64 = "".join(os.environ["KEYSTORE_BASE64"].split())
+          with open("android/upload-keystore.jks", "wb") as f:
+              f.write(base64.b64decode(b64))
 
-              def esc(v: str) -> str:
-                  return v.replace("\\", "\\\\")
+          def esc(v: str) -> str:
+              return v.replace("\\", "\\\\")
 
-              with open("android/key.properties", "w") as f:
-                  f.write(f"storePassword={esc(os.environ['STORE_PASSWORD'])}\n")
-                  f.write(f"keyPassword={esc(os.environ['KEY_PASSWORD'])}\n")
-                  f.write(f"keyAlias={esc(os.environ['KEY_ALIAS'])}\n")
-                  f.write(f"storeFile={os.environ['GITHUB_WORKSPACE']}/android/upload-keystore.jks\n")
-              PYEOF
-              keytool -list -keystore android/upload-keystore.jks -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" > /dev/null
+          with open("android/key.properties", "w") as f:
+              f.write(f"storePassword={esc(os.environ['STORE_PASSWORD'])}\n")
+              f.write(f"keyPassword={esc(os.environ['KEY_PASSWORD'])}\n")
+              f.write(f"keyAlias={esc(os.environ['KEY_ALIAS'])}\n")
+              f.write(f"storeFile={os.environ['GITHUB_WORKSPACE']}/android/upload-keystore.jks\n")
+          PYEOF
+          keytool -list -keystore android/upload-keystore.jks -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" > /dev/null
 
       - name: Determine Version Name
         id: meta
@@ -87,6 +95,25 @@ jobs:
           cp build/app/outputs/flutter-apk/app-release.apk \
             "vedic-math-${{ steps.meta.outputs.tag }}.apk"
 
+      - name: Build Web Release ZIP (Root Base Href)
+        run: |
+          flutter build web --release --base-href "/"
+          (cd build/web && zip -r "../../vedic-math-${{ steps.meta.outputs.tag }}-web.zip" .)
+
+      - name: Configure GitHub Pages
+        id: pages
+        uses: actions/configure-pages@v5
+
+      - name: Build Web for GitHub Pages (Subpath Base Href)
+        run: |
+          flutter build web --release \
+            --base-href "${{ steps.pages.outputs.base_path }}/"
+
+      - name: Upload GitHub Pages Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
       - name: Clean up sensitive keystore files
         if: always()
         run: rm -f android/upload-keystore.jks android/key.properties
@@ -98,4 +125,18 @@ jobs:
           name: "Vedic Math ${{ steps.meta.outputs.tag }}"
           generate_release_notes: true
           fail_on_unmatched_files: true
-          files: vedic-math-${{ steps.meta.outputs.tag }}.apk
+          files: |
+            vedic-math-${{ steps.meta.outputs.tag }}.apk
+            vedic-math-${{ steps.meta.outputs.tag }}-web.zip
+
+  deploy-pages:
+    name: Deploy to GitHub Pages
+    needs: build-and-release
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
