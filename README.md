@@ -2,16 +2,34 @@
 
 [![Release](https://img.shields.io/github/v/release/y44k0v/vedic_math_app)](https://github.com/y44k0v/vedic_math_app/releases)
 ![Android](https://img.shields.io/badge/Platform-Android-3DDC84?logo=android&logoColor=white)
+[![Web](https://img.shields.io/badge/Platform-Web-4285F4?logo=googlechrome&logoColor=white)](https://y44k0v.github.io/vedic_math_app/)
 
 A Flutter application designed to help you learn and practice **Vedic Mathematics** for faster mental calculations. Includes a comprehensive theoretical guide in this repository alongside built-in theory, worked examples, timed 25-exercise drills, progress charts, multi-player profiles, and local WiFi multiplayer races.
 
-<img src="assets/icon/icon_monochrome.png" alt="Vedic Math Mastery Icon" width="120" />
+**Live Web App:** [https://y44k0v.github.io/vedic_math_app/](https://y44k0v.github.io/vedic_math_app/)
 
-> **Icons Note:** Only Android launcher icons are bundled in this repository. To generate icons for additional platforms, configure and run `flutter_launcher_icons`.
+<img src="assets/icon/icon_foreground.png" alt="Vedic Math Mastery Icon" width="120" />
+
+> **Platform Notes:**
+> * **Icons:** Android and Web/PWA icons are included. Use `flutter_launcher_icons` to generate icons for additional platforms if needed.
+> * **Web Multiplayer:** Browsers persist solo scores and profiles locally in IndexedDB (`sqflite_common_ffi_web`). Browsers cannot host a WiFi match server, and HTTPS hosting (such as GitHub Pages) restricts unencrypted `ws://` local-network connections—use the Android app or serve the Web `.zip` over local HTTP to race over WiFi.
+
 
 ---
 
 ## Changelog
+
+## [1.2.1] - 2026-12-04
+
+### Added
+
+- **Flutter Web & PWA Support:** Added Web platform build with custom Web/PWA icons (`favicon.png`, `192/512` & maskable icons), `sqflite_common_ffi_web` IndexedDB persistence, and `web_socket_channel` client networking.
+- **GitHub Pages & Web Release Pipeline:** Updated GitHub Actions to publish a standalone `web.zip` release artifact alongside the Android `.apk` and automatically deploy the Web app to GitHub Pages.
+
+### Changed
+
+- **Platform Isolation:** Split `MatchServer` (`match_server_io.dart` / `match_server_stub.dart`) and database initialization (`db_platform*.dart`) using Dart conditional imports so Web builds compile cleanly without `dart:io`.
+- **Multiplayer Lobby on Web:** Automatically disables match hosting in browsers with an informational prompt while keeping Join/Rejoin available.
 
 ## [1.2.0] - 2026-11-27
 
