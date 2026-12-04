@@ -4,9 +4,11 @@ import 'database/db_helper.dart';
 import 'models/vedic_models.dart';
 import 'screens/home_screen.dart';
 import 'screens/player_init_screen.dart';
+import 'database/db_platform.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await initPlatformDatabase();
   runApp(const VedicMathApp());
 }
 

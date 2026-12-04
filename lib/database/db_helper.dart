@@ -7,6 +7,7 @@ import 'dart:convert';
 
 import '../models/vedic_models.dart';
 import '../models/multiplayer_models.dart';
+import '../database/db_platform_io.dart';
 
 class DatabaseHelper {
   DatabaseHelper._();
@@ -27,7 +28,8 @@ class DatabaseHelper {
 
   Future<Database> _initDatabase() async {
     final dbPath = await getDatabasesPath();
-    final path = join(dbPath, 'vedic_math_progress.db');
+    //final path = join(dbPath, 'vedic_math_progress.db');
+    final path = await resolveDatabasePath('vedic_math_progress.db');
 
     return openDatabase(
       path,
