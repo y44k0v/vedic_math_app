@@ -1,6 +1,6 @@
 {
-    "name": "vedic_math_app",
-    "short_name": "vedic_math_app",
+    "name": "Vedic Math Mastery",
+    "short_name": "Vedic Math",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#D97706",
