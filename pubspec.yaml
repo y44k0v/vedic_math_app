@@ -65,6 +65,11 @@ flutter_launcher_icons:
   adaptive_icon_foreground_inset: 16  # Adds 16% padding around foreground (default: 16)
   # Optional: uncomment if you created a monochrome icon for Android 13+ themed icons
   adaptive_icon_monochrome: "assets/icon/icon_monochrome.png"
+  web:
+    generate: true
+    image_path: "assets/icon/app_icon.png"
+    background_color: "#D97706" # Splash background when installed as PWA
+    theme_color: "#D97706"      # Browser toolbar / PWA theme color
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
